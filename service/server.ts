@@ -97,6 +97,8 @@ const setLocalCors = (req: IncomingMessage, res: ServerResponse): void => {
     "Access-Control-Allow-Headers",
     "Content-Type, Authorization",
   );
+  // Chrome asks before a hosted website may reach a service on this computer.
+  res.setHeader("Access-Control-Allow-Private-Network", "true");
 };
 
 const json = (res: ServerResponse, status: number, body: unknown): void => {
@@ -274,11 +276,9 @@ const handleRequest = (req: IncomingMessage, res: ServerResponse): void => {
 const attachWebSocket = (server: http.Server): WebSocketServer => {
   const sockets = new WebSocketServer({
     server,
+    // The POS is a hosted website, so any origin may connect; the pairing
+    // token is what authorises it.
     verifyClient: (info, done) => {
-      if (info.origin && !isLocalOrigin(info.origin)) {
-        done(false, 403, "origin not allowed");
-        return;
-      }
       if (!authorizeWsRequest(info.req)) {
         done(false, 401, "unauthorized");
         return;
