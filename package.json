@@ -1,7 +1,7 @@
 {
   "name": "pos-print-agent",
   "productName": "OrderX Print Agent",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Local Electron service that prints OrderX receipts and KOTs to thermal printers.",
   "main": "dist/electron/main.js",
