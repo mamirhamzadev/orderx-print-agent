@@ -51,6 +51,14 @@
         Closing this window hides the agent in the tray. Unpair stops the local
         service.
       </p>
+
+      <div class="updates">
+        <span id="update-current"></span>
+        <span id="update-hint"></span>
+        <button type="button" class="link" id="update-check">Check for updates</button>
+        <button type="button" class="link" id="update-install" hidden>Restart to update</button>
+        <progress id="update-progress" max="100" value="0" hidden></progress>
+      </div>
     </main>
     <script src="./renderer.js"></script>
   </body>

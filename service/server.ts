@@ -61,6 +61,7 @@ let wss: WebSocketServer | null = null;
 let heartbeat: NodeJS.Timeout | null = null;
 let lastError: string | null = null;
 const statusListeners = new Set<StatusListener>();
+const clientListeners = new Set<() => void>();
 const openSockets = new Set<Socket>();
 
 const send = (socket: WebSocket, message: AgentMessage): void => {
@@ -139,6 +140,11 @@ export const notifyStatus = (): AgentStatusSnapshot => {
     listener(snapshot);
   }
   return snapshot;
+};
+
+/** Fires each time the POS website connects. */
+export const onClientConnected = (listener: () => void): void => {
+  clientListeners.add(listener);
 };
 
 export const onStatusChange = (listener: StatusListener): (() => void) => {
@@ -288,6 +294,9 @@ const attachWebSocket = (server: http.Server): WebSocketServer => {
   });
 
   sockets.on("connection", (socket) => {
+    for (const listener of clientListeners) {
+      listener();
+    }
     send(socket, {
       type: "agent.hello",
       payload: getStatusSnapshot(),

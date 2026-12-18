@@ -95,3 +95,57 @@ window.printAgent.onStatus(render);
 window.printAgent.getStatus().then(render).catch((error) => {
   showHint(error?.message || "Could not read agent status", true);
 });
+
+const updateCurrent = document.getElementById("update-current");
+const updateHint = document.getElementById("update-hint");
+const updateProgress = document.getElementById("update-progress");
+const updateInstall = document.getElementById("update-install");
+const updateCheck = document.getElementById("update-check");
+
+const UPDATE_HINTS = {
+  "up-to-date": () => "Up to date",
+  downloading: (u) => `Downloading ${u.latestVersion}: ${u.percent}%`,
+  ready: (u) => `Version ${u.latestVersion} is ready`,
+  error: () => "Could not check for updates",
+};
+
+let updatePhase = "idle";
+
+/** Disabled while a check runs, so it cannot be clicked twice. */
+const setChecking = (checking) => {
+  updateCheck.disabled = checking;
+  updateCheck.textContent = checking ? "Checking for updates…" : "Check for updates";
+};
+
+const renderUpdate = (update) => {
+  updatePhase = update.phase;
+  setText(updateCurrent, `Version ${update.currentVersion}`);
+  setText(updateHint, UPDATE_HINTS[update.phase]?.(update) || "");
+  updateHint.classList.toggle("error", update.phase === "error");
+  updateProgress.hidden = update.phase !== "downloading";
+  updateProgress.value = update.percent;
+  updateInstall.hidden = update.phase !== "ready";
+  updateCheck.hidden = ["downloading", "ready"].includes(update.phase);
+  setChecking(update.phase === "checking");
+};
+
+updateCheck.addEventListener("click", () => {
+  setChecking(true);
+  setText(updateHint, "");
+  if (updatePhase === "unsupported") {
+    // A development run has nothing to check; say so after a moment.
+    setTimeout(() => {
+      setChecking(false);
+      setText(updateHint, "Works in the installed app only.");
+    }, 1500);
+    return;
+  }
+  void window.printAgent.checkForUpdates();
+});
+updateInstall.addEventListener("click", () => {
+  updateInstall.disabled = true;
+  void window.printAgent.installUpdate();
+});
+
+window.printAgent.onUpdateState(renderUpdate);
+window.printAgent.getUpdateState().then(renderUpdate);

@@ -22,12 +22,20 @@ import {
 import {
   getStatusSnapshot,
   isServiceRunning,
+  onClientConnected,
   onStatusChange,
   startServer,
   stopServer,
   unpairAgent,
 } from "../service/server";
 import type { AgentStatusSnapshot } from "../service/protocol";
+import {
+  checkForUpdates,
+  getReadyVersion,
+  getUpdateState,
+  initUpdater,
+  installUpdate,
+} from "./updater";
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -137,6 +145,15 @@ const updateTrayMenu = (): void => {
     Menu.buildFromTemplate([
       { label: "Open", click: () => showWindow() },
       { type: "separator" },
+      getReadyVersion()
+        ? {
+            label: `Restart to update to ${getReadyVersion()}`,
+            click: () => void restartToUpdate(),
+          }
+        : {
+            label: `Check for updates (v${app.getVersion()})`,
+            click: () => checkForUpdates({ force: true }),
+          },
       {
         label: "Quit",
         click: () => {
@@ -146,6 +163,14 @@ const updateTrayMenu = (): void => {
       },
     ]),
   );
+};
+
+/** Closes the service first, so the installer can replace the files. */
+const restartToUpdate = async (): Promise<void> => {
+  quitting = true;
+  stoppingForQuit = true;
+  await stopLocalService();
+  installUpdate();
 };
 
 const createTray = (): void => {
@@ -212,6 +237,10 @@ const registerIpc = (): void => {
     return status;
   });
 
+  ipcMain.handle("update:getState", () => getUpdateState());
+  ipcMain.handle("update:check", () => checkForUpdates({ force: true }));
+  ipcMain.handle("update:install", () => restartToUpdate());
+
   ipcMain.handle("agent:unpair", async () => {
     unpairAgent();
     await new Promise((resolve) => setTimeout(resolve, SERVICE_IDLE_STOP_MS));
@@ -255,6 +284,21 @@ if (!gotLock) {
     try {
       registerStartWithWindows();
     } catch {}
+
+    try {
+      initUpdater({
+        onChange: (update) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send("update:state", update);
+          }
+          updateTrayMenu();
+        },
+        install: () => void restartToUpdate(),
+      });
+      onClientConnected(() => checkForUpdates());
+    } catch (error) {
+      console.warn("[updater] unavailable:", error);
+    }
   });
 
   app.on("before-quit", (event) => {
